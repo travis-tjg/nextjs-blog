@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { blogPosts } from "@/data/blogPosts";
 import discoveryPosts from "@/data/discoveryPosts.json";
+import indexingTests from "@/data/indexingTests.json";
 import Navigation from "@/components/Navigation";
 import SocialLinks from "@/components/SocialLinks";
 import { SITE_NAME, SITE_URL, excerpt, postUrl } from "@/lib/site";
@@ -69,7 +70,7 @@ export default async function BlogPostPage({ params }: PageProps) {
               </span>
             </div>
             <h1 className="text-5xl font-black text-gray-900 mb-6">{post.title}</h1>
-            {!(slug in discoveryPosts) && (
+            {!(slug in discoveryPosts) && !(slug in indexingTests) && (
               <p className="text-lg text-gray-600 mb-4">A 301 is a permanent redirect of one URL to another.</p>
             )}
 
