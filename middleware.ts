@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, NextFetchEvent } from 'next/server';
 
 // List of blocked user agents (converted from your htaccess)
 const blockedUserAgents = [
@@ -442,7 +442,54 @@ const blockedUserAgents = [
   'ZuperlistBot'
 ];
 
-export function middleware(request: NextRequest) {
+
+// This site was a static export until 2026-12, so this middleware never ran and nothing was blocked.
+// Blocking stays off so the switch to the standard Next.js build does not change who can crawl;
+// robots.ts remains the crawler control. The middleware now only writes the crawl log below.
+const BLOCKING_ENABLED = false;
+
+// Crawl log for the link indexing tests (~/Agency/Internal/SEO-Neo/indexing-tests). One small JSON record per
+// bot request, written to a private Azure container through a write-only SAS URL in the CRAWL_LOG_SAS env var
+// (https://<account>.blob.core.windows.net/crawl-logs?<sas>). No env var means no logging. Humans and asset
+// requests are skipped; only the path is recorded, never the query string.
+const CRAWL_BOTS = /googlebot|google-inspectiontool|googleother|storebot-google|adsbot-google|bingbot|bingpreview|adidxbot|msnbot|gptbot|oai-searchbot|chatgpt-user|claudebot|claude-user|claude-searchbot|anthropic-ai|perplexitybot|perplexity-user|applebot|amazonbot|ccbot|bytespider|meta-externalagent|meta-externalfetcher|duckassistbot|exasearchbot|elevenlabscrawler|reflectionbot|youbot|cohere-ai|mistralai-user|diffbot/i;
+const CRAWL_ASSET = /\.(css|js|mjs|map|png|jpe?g|gif|webp|avif|svg|ico|woff2?|ttf|otf|eot|mp4|webm)$/i;
+
+function crawlLog(request: NextRequest, event: NextFetchEvent, decision: string) {
+  const target = process.env.CRAWL_LOG_SAS;
+  const ua = request.headers.get('user-agent') || '';
+  const path = request.nextUrl.pathname;
+  if (!target || CRAWL_ASSET.test(path) || !CRAWL_BOTS.test(ua)) return;
+  const [container, sas] = target.split('?');
+  const iso = new Date().toISOString();
+  const host = (request.headers.get('host') || request.nextUrl.host || 'unknown').toLowerCase();
+  const site = host.replace(/^www\./, '');
+  const name = `${site}/${iso.slice(0, 4)}/${iso.slice(5, 7)}/${iso.slice(8, 10)}/${iso.replace(/[-:.]/g, '')}-${crypto.randomUUID().slice(0, 8)}.json`;
+  const body = JSON.stringify({
+    ts: iso,
+    site,
+    host,
+    path,
+    method: request.method,
+    ua,
+    ip: (request.headers.get('x-forwarded-for') || request.headers.get('x-real-ip') || '').split(',')[0].trim(),
+    referer: request.headers.get('referer') || '',
+    country: request.headers.get('x-vercel-ip-country') || '',
+    decision,
+  });
+  event.waitUntil(
+    fetch(`${container}/${name}?${sas}`, {
+      method: 'PUT',
+      headers: { 'x-ms-blob-type': 'BlockBlob', 'content-type': 'application/json' },
+      body,
+    }).then(
+      () => undefined,
+      () => undefined,
+    ),
+  );
+}
+
+export function middleware(request: NextRequest, event: NextFetchEvent) {
   const userAgent = request.headers.get('user-agent') || '';
   
   // Check if user agent matches any blocked patterns (case insensitive)
@@ -461,11 +508,13 @@ export function middleware(request: NextRequest) {
     }
   });
 
-  if (isBlocked) {
+  if (isBlocked && BLOCKING_ENABLED) {
+    crawlLog(request, event, 'blocked');
     // Return 403 Forbidden response for blocked bots
     return new NextResponse('Forbidden', { status: 403 });
   }
 
+  crawlLog(request, event, isBlocked ? 'would-block' : 'next');
   // Continue to the next middleware or page
   return NextResponse.next();
 }
