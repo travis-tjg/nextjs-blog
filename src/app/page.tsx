@@ -1,3 +1,4 @@
+import CurrentYear from "./CurrentYear";
 import Link from "next/link";
 import Navigation from "@/components/Navigation";
 import SocialLinks from "@/components/SocialLinks";
@@ -58,7 +59,7 @@ export default function Home() {
           </div>
           <div className="text-center pt-8 border-t border-gray-200">
             <div className="flex flex-col md:flex-row justify-center items-center space-y-2 md:space-y-0 md:space-x-4 text-sm text-gray-700">
-              <span>© {new Date().getFullYear()} <Link href="/" className="hover:text-black">BingBangBoom</Link></span>
+              <span>© <CurrentYear /> <Link href="/" className="hover:text-black">BingBangBoom</Link></span>
               <Link href="/privacy-policy/" className="hover:text-black">Privacy Policy</Link>
               <span>Powered by WordPress</span>
               <a href="#" className="hover:text-black">To the top ↑</a>

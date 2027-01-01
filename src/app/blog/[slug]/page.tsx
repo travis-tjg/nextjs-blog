@@ -1,3 +1,4 @@
+import CurrentYear from "../../CurrentYear";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -157,7 +158,7 @@ export default async function BlogPostPage({ params }: PageProps) {
         <footer className="py-8 bg-gray-100 text-center text-sm text-gray-600">
           <div className="max-w-4xl mx-auto px-6">
             <div className="flex justify-center space-x-4">
-              <span>© 2025 BingBangBoom</span>
+              <span>© <CurrentYear /> BingBangBoom</span>
               <Link href="/privacy-policy" className="hover:text-gray-900">Privacy Policy</Link>
               <span>Powered by WordPress</span>
               <Link href="#" className="hover:text-gray-900">To the top ↑</Link>
